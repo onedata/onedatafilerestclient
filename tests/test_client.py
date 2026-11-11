@@ -686,7 +686,7 @@ def test_enoent_file(client: OnedataFileRESTClient):
     e = exc_info.value
     assert e.http_code == 404
     assert e.category == "posix"
-    assert e.description == "Operation failed with POSIX error: enoent."
+    assert e.description == 'The operation failed with the POSIX error "enoent".'
     assert e.details == {"errno": "enoent"}
 
 
@@ -713,7 +713,7 @@ def test_eacces_file(onezone_ip, onezone_space_member_token):
     e = exc_info.value
     assert e.http_code == 403
     assert e.category == "posix"
-    assert e.description == "Operation failed with POSIX error: eacces."
+    assert e.description == 'The operation failed with the POSIX error "eacces".'
     assert e.details == {"errno": "eacces"}
 
 
