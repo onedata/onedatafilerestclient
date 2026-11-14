@@ -78,6 +78,11 @@ if not test_dirs:
 envs = {
     "BASE_TEST_DIR": base_test_dir,
     "PYTHONWARNINGS": "ignore:Unverified HTTPS request",
+    # uv keeps its environment, cache and interpreters in the container, out of
+    # the mounted repo, whose .venv belongs to the host
+    "UV_PROJECT_ENVIRONMENT": "/tmp/uv-venv",
+    "UV_CACHE_DIR": "/tmp/uv-cache",
+    "UV_PYTHON_INSTALL_DIR": "/tmp/uv-python",
 }
 
 # Setup oneenv environment
@@ -156,7 +161,7 @@ builder = venv.EnvBuilder(with_pip=True)
 builder.create(venv_dir)
 python_exec = os.path.join(venv_dir, "bin", "python")
 subprocess.run([python_exec, "-m", "pip", "install", "--upgrade", "pip"], check=True)
-subprocess.run([python_exec, "-m", "pip", "install", "-r", "./requirements-dev.txt"], check=True)
+subprocess.run([python_exec, "-m", "pip", "install", "uv"], check=True)
 
 if {shed_privileges}:
     os.environ['HOME'] = '/tmp'
@@ -182,7 +187,7 @@ command = command.format(
     gid=os.getegid(),
     shed_privileges=(platform.system() == "Linux") and not args.no_shed_privileges,
     suites=",".join(args.suites),
-    python_args=args.python_args if args.python_args else  '-m tox -c tox.ini -e tests'
+    python_args=args.python_args if args.python_args else '-m uv run --frozen pytest tests'
 )
 
 ret = docker.run(
