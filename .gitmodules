@@ -1,6 +1,6 @@
 [submodule "one-env"]
 	path = one-env
-	url = ssh://git@git.onedata.org:7999/vfs/one-env
+	url = ../one-env.git
 [submodule "bamboos"]
 	path = bamboos
-	url = ssh://git@git.onedata.org:7999/vfs/bamboos
+	url = ../bamboos.git
