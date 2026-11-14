@@ -9,7 +9,7 @@ __copyright__ = "Copyright (C) 2024 Onedata"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import sys
-from typing import Any, Final, Literal, Union, cast
+from typing import Any, Final, Literal, cast
 
 from packaging.version import Version
 
@@ -107,7 +107,7 @@ XattrKey: TypeAlias = str
 File extended attribute in the form xattr.<NAME>
 """
 
-FileAttrKey = Union[BasicFileAttrKey, XattrKey]
+FileAttrKey = BasicFileAttrKey | XattrKey
 
 _SNAKE_CASE_BASIC_FILE_ATTR_KEYS: Final[dict[BasicFileAttrKey, str]] = {
     "fileId": "file_id",

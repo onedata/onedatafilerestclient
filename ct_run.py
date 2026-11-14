@@ -12,7 +12,8 @@ import time
 script_dir = os.path.dirname(os.path.realpath(__file__))
 docker_dir = os.path.join("bamboos", "docker")
 sys.path.insert(0, docker_dir)
-from environment import docker, dockers_config
+# bamboos' environment package is found through the path set above
+from environment import docker, dockers_config  # noqa: E402
 
 parser = argparse.ArgumentParser(
     formatter_class=argparse.ArgumentDefaultsHelpFormatter,

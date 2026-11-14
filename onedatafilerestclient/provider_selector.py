@@ -14,7 +14,7 @@ Key behaviour:
 """
 
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import logging
@@ -239,18 +239,16 @@ class ProviderSelector:
         if not provider.online:
             return False
 
-        if provider.version < _MIN_SUPPORTED_PROVIDER_VERSION:
-            return False
-
-        return True
+        return provider.version >= _MIN_SUPPORTED_PROVIDER_VERSION
 
     def _fetch_provider_from_cache(
         self, cache_key: str, space_id: SpaceId, except_readonly: bool
     ) -> Iterator[SpaceSupportingProvider]:
         provider = self._provider_for_space_cache.get(cache_key)
-        if provider is not None:
-            if (not except_readonly) or (except_readonly and not provider.readonly_support):
-                if not self.is_graylisted(provider.id, space_id):
-                    yield provider
+        if provider is not None and (
+            (not except_readonly) or (except_readonly and not provider.readonly_support)
+        ):
+            if not self.is_graylisted(provider.id, space_id):
+                yield provider
 
-                del self._provider_for_space_cache[cache_key]
+            del self._provider_for_space_cache[cache_key]

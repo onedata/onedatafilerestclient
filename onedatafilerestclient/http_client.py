@@ -6,6 +6,7 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 import json
 import logging
+from http import HTTPStatus
 from typing import Any
 
 import requests
@@ -87,10 +88,7 @@ class HttpClient:
         stream: bool = False,
     ) -> requests.Response:
         """Perform an HTTP request."""
-        if isinstance(data, dict):
-            body = json.dumps(data)
-        else:
-            body = data
+        body = json.dumps(data) if isinstance(data, dict) else data
 
         case_insensitive_headers = CaseInsensitiveDict(headers)
         if "content-type" not in case_insensitive_headers:
@@ -102,7 +100,7 @@ class HttpClient:
 
         if not response.ok:
             ex = OnedataRESTError.from_response(response)
-            if response.status_code == 403:
+            if response.status_code == HTTPStatus.FORBIDDEN:
                 _logger.debug(
                     "AUTHORIZATION FAILED %s %s\nheaders: %s\nbody: %s\ndetails: %s",
                     method,

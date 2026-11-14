@@ -444,11 +444,13 @@ def test_provider_selector_with_disabled_graylisting(
 
     # with connection error raised and graylisting disabled,
     # first_choice_provider should not be graylisted
-    with _mock_http_client([first_choice_provider]):
-        # Make sure that when graylisting is disabled, connection and timeout exceptions
-        # are not masked
-        with pytest.raises(requests.exceptions.ConnectionError):
-            client.get_attributes(space_specifier, file_id=file_id)
+    # Make sure that when graylisting is disabled, connection and timeout exceptions
+    # are not masked
+    with (
+        _mock_http_client([first_choice_provider]),
+        pytest.raises(requests.exceptions.ConnectionError),
+    ):
+        client.get_attributes(space_specifier, file_id=file_id)
 
     # Verify that no providers are graylisted when graylisting is disabled
     # pylint: disable=W0212
@@ -579,10 +581,10 @@ def test_set_attributes(
             posix_permissions_input_min_version
         ),
         _capture_http_requests() as sent_requests,
+        warnings.catch_warnings(record=True) as caught_warnings,
     ):
-        with warnings.catch_warnings(record=True) as caught_warnings:
-            warnings.simplefilter("always")
-            client.set_attributes(space_specifier, attributes, **file_selector)
+        warnings.simplefilter("always")
+        client.set_attributes(space_specifier, attributes, **file_selector)
 
     # posixPermissions wins over mode, and goes under the key the provider takes
     assert [
@@ -936,7 +938,7 @@ def _create_and_sync_file_in_space(space_specifier, client_krakow, client_paris)
             break
         time.sleep(1)
     else:
-        assert False, "Failed to create and sync file between providers"
+        pytest.fail("Failed to create and sync file between providers")
 
     return file_id
 

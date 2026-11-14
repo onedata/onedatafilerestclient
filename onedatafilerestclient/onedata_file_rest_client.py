@@ -84,10 +84,8 @@ def _resolve_space_specifiers(func: Callable[..., Any]) -> Callable[..., Any]:
 def _is_space_specifier_param(param: inspect.Parameter) -> bool:
     """Check if a parameter is annotated as SpaceSpecifier."""
 
-    return (
-        param.annotation == SpaceSpecifier
-        or param.annotation == "SpaceSpecifier"
-        or (isinstance(param.annotation, str) and "SpaceSpecifier" in param.annotation)
+    return param.annotation in (SpaceSpecifier, "SpaceSpecifier") or (
+        isinstance(param.annotation, str) and "SpaceSpecifier" in param.annotation
     )
 
 
@@ -455,10 +453,7 @@ class OnedataFileRESTClient:
         file_id = self._resolve_file_id(
             space_specifier, file_path=file_path, file_id=file_id, provider=provider
         )
-        if size is not None:
-            headers = {"Range": f"bytes={offset}-{offset + size - 1}"}
-        else:
-            headers = {}
+        headers = {"Range": f"bytes={offset}-{offset + size - 1}"} if size is not None else {}
 
         url = self._build_op_url(provider, f"/data/{file_id}/content")
         return self._op_client.get(url, headers=headers).content
