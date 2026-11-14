@@ -183,12 +183,13 @@ This method allows to modify selected file or directory attributes, specified by
 
 For example we can modify file permissions:
 
-<!-- TODO VFS-12878: Replace mode with posixPermissions after VFS-12878 is fixed -->
 ```python
->>> client.set_attributes('MyData', file_path='/file.txt', attributes={'mode': '666'})
+>>> client.set_attributes('MyData', file_path='/file.txt', attributes={'posixPermissions': '666'})
 >>> client.get_attributes('MyData', file_path='/file.txt', attributes=['posixPermissions'])
 {'posixPermissions': '666'}
 ```
+
+In `attributes`, the `mode` key still works as a deprecated alias of `posixPermissions`, with a `DeprecationWarning`; when both are given, `posixPermissions` takes precedence.
 
 > Corresponding API endpoint is [set_args](https://onedata.org/#/home/api/stable/oneprovider?anchor=operation/set_attrs).
 
@@ -325,7 +326,7 @@ Creates a file at path specified by `file_path` argument. Additionally it accept
   - `LNK` - hard link
   - `SYMLNK` - symbolic link
 - `create_parents` - If the parent path does not exist and  argument is set to true, the operation will attempt to create intermediate parent directories.
-- `mode` - integer argument can be passed to specify POSIX permissions for the file, (e.g. `0665`).
+- `mode` - integer argument can be passed to specify POSIX permissions for the file (for example, `0o665`).
 
 If the file already exists, the operation fails with an error.
 

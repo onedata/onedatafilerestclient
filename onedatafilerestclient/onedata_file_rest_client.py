@@ -6,6 +6,7 @@ from __future__ import annotations
 import inspect
 import json
 import typing
+import warnings
 from functools import partial, wraps
 from typing import Any, Callable, Dict, Iterator, List, Optional, TypedDict, Union
 
@@ -18,6 +19,7 @@ from .file_attributes import (
     FileType,
     build_http_get_file_attr_params,
     build_http_list_children_attrs_params,
+    get_posix_permissions_input_key,
     normalize_file_attrs_json,
 )
 from .http_client import HttpClient
@@ -264,13 +266,35 @@ class OnedataFileRESTClient:
         file_id: Optional[FileId] = None,
         provider: Optional[SpaceSupportingProvider] = None,
     ) -> None:
-        """Set file or directory attributes."""
+        """Set file or directory attributes.
+
+        Only POSIX permissions can be set, as an octal string under
+        `posixPermissions`. `mode` is a deprecated alias of it; when both are
+        given, `posixPermissions` is sent.
+        """
+        if "mode" in attributes:
+            warnings.warn(
+                "The 'mode' attribute is deprecated, use 'posixPermissions'",
+                DeprecationWarning,
+                # set_attributes, then the wrappers of its two decorators
+                stacklevel=4,
+            )
         provider = self._ensure_provider(provider)
         file_id = self._resolve_file_id(
             space_specifier, file_path=file_path, file_id=file_id, provider=provider
         )
         url = self._build_op_url(provider, f"/data/{file_id}")
-        self._op_client.put(url, data=attributes)
+
+        body = {
+            key: value
+            for key, value in attributes.items()
+            if key not in ("posixPermissions", "mode")
+        }
+        posix_permissions = attributes.get("posixPermissions", attributes.get("mode"))
+        if posix_permissions is not None:
+            body[get_posix_permissions_input_key(provider)] = posix_permissions
+
+        self._op_client.put(url, data=body)
 
     @_find_available_provider(except_readonly=True)
     def set_extended_attribute(
@@ -499,8 +523,8 @@ class OnedataFileRESTClient:
         path = f"/data/{space_id}/path/{file_path}"
         path += f"?type={file_type}&create_parents={parents}"
 
-        if mode:
-            path += f"&mode={oct(mode).lstrip('0o')}"
+        if mode is not None:
+            path += f"&{get_posix_permissions_input_key(provider)}={mode:o}"
 
         url = self._build_op_url(provider, path)
         result = self._op_client.put(url, b"").json()["fileId"]
