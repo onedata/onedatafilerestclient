@@ -1,4 +1,3 @@
-# coding: utf-8
 """Pytest test setup."""
 
 __author__ = "Bartek Kryza"

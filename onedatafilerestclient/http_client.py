@@ -1,4 +1,3 @@
-# coding: utf-8
 """REST-style HTTP client wrapper over requests."""
 
 __author__ = "Bartek Kryza"
@@ -7,7 +6,7 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 import json
 import logging
-from typing import Any, Dict, Optional
+from typing import Any
 
 import requests
 from requests.structures import CaseInsensitiveDict
@@ -32,7 +31,7 @@ class HttpClient:
         self,
         *,
         verify_ssl: bool = True,
-        timeout: Optional[HTTPTimeout] = None,
+        timeout: HTTPTimeout | None = None,
     ) -> None:
         """Construct OnedataFileClient instance."""
         self.session = requests.Session()
@@ -47,7 +46,7 @@ class HttpClient:
         self,
         url: str,
         data: Any = None,
-        headers: Optional[Dict[str, str]] = None,
+        headers: dict[str, str] | None = None,
         *,
         stream: bool = False,
     ) -> requests.Response:
@@ -55,25 +54,25 @@ class HttpClient:
         return self._send_request("GET", url, data, headers, stream=stream)
 
     def put(
-        self, url: str, data: Any = None, headers: Optional[Dict[str, str]] = None
+        self, url: str, data: Any = None, headers: dict[str, str] | None = None
     ) -> requests.Response:
         """Perform a PUT request."""
         return self._send_request("PUT", url, data, headers)
 
     def post(
-        self, url: str, data: Any = None, headers: Optional[Dict[str, str]] = None
+        self, url: str, data: Any = None, headers: dict[str, str] | None = None
     ) -> requests.Response:
         """Perform a POST request."""
         return self._send_request("POST", url, data, headers)
 
     def delete(
-        self, url: str, data: Any = None, headers: Optional[Dict[str, str]] = None
+        self, url: str, data: Any = None, headers: dict[str, str] | None = None
     ) -> requests.Response:
         """Perform a DELETE request."""
         return self._send_request("DELETE", url, data, headers)
 
     def head(
-        self, url: str, data: Any = None, headers: Optional[Dict[str, str]] = None
+        self, url: str, data: Any = None, headers: dict[str, str] | None = None
     ) -> requests.Response:
         """Perform a HEAD request."""
         return self._send_request("HEAD", url, data, headers)
@@ -83,7 +82,7 @@ class HttpClient:
         method: str,
         url: str,
         data: Any = None,
-        headers: Optional[Dict[str, str]] = None,
+        headers: dict[str, str] | None = None,
         *,
         stream: bool = False,
     ) -> requests.Response:

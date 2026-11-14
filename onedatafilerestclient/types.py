@@ -1,10 +1,10 @@
 """Onedata REST file API type aliases module."""
 
-from typing import Tuple, TypeAlias, Union
+from typing import TypeAlias
 
 Json: TypeAlias = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
 
-HTTPTimeout: TypeAlias = Union[int, Tuple[int, int]]
+HTTPTimeout: TypeAlias = int | tuple[int, int]
 
 FileId: TypeAlias = str
 FilePath: TypeAlias = str
@@ -33,8 +33,8 @@ ones can be provided in the 'alt_space_fqn_separators' option.
 
 # pylint: enable=invalid-name
 
-SpaceSpecifier: TypeAlias = Union[SpaceName, SpaceFQN]
+SpaceSpecifier: TypeAlias = SpaceName | SpaceFQN
 
 
 ProviderDomain: TypeAlias = str
-ProviderSpecifier: TypeAlias = Union[ProviderId, ProviderDomain]
+ProviderSpecifier: TypeAlias = ProviderId | ProviderDomain

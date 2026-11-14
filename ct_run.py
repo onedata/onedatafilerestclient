@@ -106,9 +106,7 @@ if args.onenv_config is not None:
             f.write(content)
 
     try:
-        up_output = subprocess.check_output(
-            ["./one-env/onenv", "up", args.onenv_config]
-        )
+        up_output = subprocess.check_output(["./one-env/onenv", "up", args.onenv_config])
     except subprocess.CalledProcessError as e:
         print(f"Failed to start onenv up due to: {e.output}")
         sys.exit(1)
@@ -119,7 +117,7 @@ if args.onenv_config is not None:
         try:
             subprocess.check_call(["./one-env/onenv", "wait"])
             environment_ready = True
-        except subprocess.CalledProcessError as e:
+        except subprocess.CalledProcessError:
             retries -= 1
             time.sleep(5)
             print("Waiting for one-env environment setup...")
@@ -136,18 +134,12 @@ if args.onenv_config is not None:
     envs["DEV_ONEZONE_0"] = onezone_ip.decode("utf-8")
 
     # Get Oneprovider IP
-    get_oneproviderip_cli = (
-        "kubectl get pod dev-oneprovider-krakow-0 --template {{.status.podIP}}"
-    )
+    get_oneproviderip_cli = "kubectl get pod dev-oneprovider-krakow-0 --template {{.status.podIP}}"
     oneprovider_ip = subprocess.check_output(get_oneproviderip_cli.split(" ")).strip()
     envs["DEV_ONEPROVIDER_KRAKOW_0"] = oneprovider_ip.decode("utf-8")
 
-    get_oneprovider2ip_cli = (
-        "kubectl get pod dev-oneprovider-paris-0 --template {{.status.podIP}}"
-    )
-    oneprovider_2_ip = subprocess.check_output(
-        get_oneprovider2ip_cli.split(" ")
-    ).strip()
+    get_oneprovider2ip_cli = "kubectl get pod dev-oneprovider-paris-0 --template {{.status.podIP}}"
+    oneprovider_2_ip = subprocess.check_output(get_oneprovider2ip_cli.split(" ")).strip()
     envs["DEV_ONEPROVIDER_PARIS_0"] = oneprovider_2_ip.decode("utf-8")
 
     print(f"Environment passed to pytest container: {str(envs)}")
@@ -187,7 +179,7 @@ command = command.format(
     gid=os.getegid(),
     shed_privileges=(platform.system() == "Linux") and not args.no_shed_privileges,
     suites=",".join(args.suites),
-    python_args=args.python_args if args.python_args else '-m uv run --frozen pytest tests'
+    python_args=args.python_args if args.python_args else "-m uv run --frozen pytest tests",
 )
 
 ret = docker.run(

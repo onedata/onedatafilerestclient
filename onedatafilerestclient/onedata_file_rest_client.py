@@ -1,4 +1,3 @@
-# coding: utf-8
 """Onedata REST file API client."""
 
 from __future__ import annotations
@@ -7,8 +6,9 @@ import inspect
 import json
 import typing
 import warnings
+from collections.abc import Callable, Iterator
 from functools import partial, wraps
-from typing import Any, Callable, Dict, Iterator, List, Optional, TypedDict, Union
+from typing import Any, TypedDict
 
 import requests.exceptions
 
@@ -48,9 +48,9 @@ class ListChildrenResult(TypedDict):
     https://onedata.org/#/home/api/stable/oneprovider?anchor=operation/list_children
     """
 
-    children: List[FileAttrsJson]
+    children: list[FileAttrsJson]
     isLast: bool
-    nextPageToken: Optional[str]
+    nextPageToken: str | None
 
 
 def _resolve_space_specifiers(func: Callable[..., Any]) -> Callable[..., Any]:
@@ -74,9 +74,7 @@ def _resolve_space_specifiers(func: Callable[..., Any]) -> Callable[..., Any]:
         for param_name, value in ba.arguments.items():
             if param_name in space_specifier_params:
                 # pylint: disable=W0212
-                ba.arguments[param_name] = self._oz_client.ensure_space_canonical_fqn(
-                    value
-                )
+                ba.arguments[param_name] = self._oz_client.ensure_space_canonical_fqn(value)
 
         return func(*ba.args, **ba.kwargs)
 
@@ -94,7 +92,7 @@ def _is_space_specifier_param(param: inspect.Parameter) -> bool:
 
 
 def _find_available_provider(
-    func: Optional[Callable[..., Any]] = None, *, except_readonly: bool = False
+    func: Callable[..., Any] | None = None, *, except_readonly: bool = False
 ) -> Callable[..., Any]:
     """Decorator that finds an available provider and handles retries."""
     if func is None:
@@ -158,11 +156,11 @@ class OnedataFileRESTClient:
         self,
         onezone_host: str,
         token: str,
-        preferred_providers: Optional[List[ProviderSpecifier]] = None,
+        preferred_providers: list[ProviderSpecifier] | None = None,
         *,
-        alt_space_fqn_separators: Optional[List[str]] = None,
+        alt_space_fqn_separators: list[str] | None = None,
         verify_ssl: bool = True,
-        timeout: Optional[HTTPTimeout] = None,
+        timeout: HTTPTimeout | None = None,
         disable_graylisting: bool = False,
     ):
         """Construct OnedataFileRESTClient instance."""
@@ -196,7 +194,7 @@ class OnedataFileRESTClient:
         """Get current token access scope."""
         return self._oz_client.infer_token_scope()
 
-    def list_spaces(self) -> List[SpaceFQN]:
+    def list_spaces(self) -> list[SpaceFQN]:
         """List all spaces available for the current token."""
         return self._oz_client.list_spaces()
 
@@ -209,9 +207,9 @@ class OnedataFileRESTClient:
         self,
         space_specifier: SpaceSpecifier,
         *,
-        file_path: Optional[FilePath] = None,
+        file_path: FilePath | None = None,
         retries: int = 3,
-        provider: Optional[SpaceSupportingProvider] = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> FileId:
         """Get Onedata file id based on space specifier and file path."""
         provider = self._ensure_provider(provider)
@@ -236,10 +234,10 @@ class OnedataFileRESTClient:
         self,
         space_specifier: SpaceSpecifier,
         *,
-        attributes: Optional[List[FileAttrKey]] = None,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        attributes: list[FileAttrKey] | None = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> FileAttrsJson:
         """Get file or directory attributes."""
         provider = self._ensure_provider(provider)
@@ -260,11 +258,11 @@ class OnedataFileRESTClient:
     def set_attributes(
         self,
         space_specifier: SpaceSpecifier,
-        attributes: Dict[str, str],
+        attributes: dict[str, str],
         *,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> None:
         """Set file or directory attributes.
 
@@ -300,11 +298,11 @@ class OnedataFileRESTClient:
     def set_extended_attribute(
         self,
         space_specifier: SpaceSpecifier,
-        xattrs: Dict[str, str],
+        xattrs: dict[str, str],
         *,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> None:
         """Set file or directory extended attributes (xattrs)."""
         provider = self._ensure_provider(provider)
@@ -321,9 +319,9 @@ class OnedataFileRESTClient:
         space_specifier: SpaceSpecifier,
         metadata: Json,
         *,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> None:
         """Set file or directory JSON metadata."""
         provider = self._ensure_provider(provider)
@@ -338,11 +336,11 @@ class OnedataFileRESTClient:
     def set_rdf_metadata(
         self,
         space_specifier: SpaceSpecifier,
-        rdf_data: Union[str, bytes],
+        rdf_data: str | bytes,
         *,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> None:
         """Set file or directory RDF metadata."""
         provider = self._ensure_provider(provider)
@@ -358,26 +356,26 @@ class OnedataFileRESTClient:
         self,
         space_specifier: SpaceSpecifier,
         *,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
-    ) -> Dict[str, str]:
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
+    ) -> dict[str, str]:
         """Get file or directory extended attributes (xattrs)."""
         provider = self._ensure_provider(provider)
         file_id = self._resolve_file_id(
             space_specifier, file_path=file_path, file_id=file_id, provider=provider
         )
         url = self._build_op_url(provider, f"/data/{file_id}/metadata/xattrs")
-        return typing.cast(Dict[str, str], self._op_client.get(url).json())
+        return typing.cast(dict[str, str], self._op_client.get(url).json())
 
     @_find_available_provider
     def get_json_metadata(
         self,
         space_specifier: SpaceSpecifier,
         *,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> Json:
         """Get file or directory JSON metadata."""
         provider = self._ensure_provider(provider)
@@ -392,9 +390,9 @@ class OnedataFileRESTClient:
         self,
         space_specifier: SpaceSpecifier,
         *,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> str:
         """Get file or directory RDF metadata."""
         provider = self._ensure_provider(provider)
@@ -409,12 +407,12 @@ class OnedataFileRESTClient:
         self,
         space_specifier: SpaceSpecifier,
         *,
-        attributes: Optional[List[FileAttrKey]] = None,
+        attributes: list[FileAttrKey] | None = None,
         limit: int = 1000,
-        continuation_token: Optional[str] = None,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        continuation_token: str | None = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> ListChildrenResult:
         """List contents of a directory."""
         provider = self._ensure_provider(provider)
@@ -447,10 +445,10 @@ class OnedataFileRESTClient:
         space_specifier: SpaceSpecifier,
         *,
         offset: int = 0,
-        size: Optional[int] = None,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        size: int | None = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> bytes:
         """Read from a file."""
         provider = self._ensure_provider(provider)
@@ -471,9 +469,9 @@ class OnedataFileRESTClient:
         space_specifier: SpaceSpecifier,
         *,
         chunk_size: int = 1048576,  # 1 MB
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> Iterator[bytes]:
         """Iterate file content."""
         provider = self._ensure_provider(provider)
@@ -489,10 +487,10 @@ class OnedataFileRESTClient:
         space_specifier: SpaceSpecifier,
         data: bytes,
         *,
-        offset: Optional[int] = None,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        offset: int | None = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> None:
         """Write to a file."""
         provider = self._ensure_provider(provider)
@@ -512,8 +510,8 @@ class OnedataFileRESTClient:
         *,
         file_type: FileType = "REG",
         create_parents: bool = False,
-        mode: Optional[int] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        mode: int | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> FileId:
         """Create a file at path."""
         provider = self._ensure_provider(provider)
@@ -535,9 +533,9 @@ class OnedataFileRESTClient:
         self,
         space_specifier: SpaceSpecifier,
         *,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
-        provider: Optional[SpaceSupportingProvider] = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> None:
         """Remove a file or directory."""
         provider = self._ensure_provider(provider)
@@ -555,13 +553,11 @@ class OnedataFileRESTClient:
         dst_space_specifier: SpaceSpecifier,
         dst_file_path: FilePath,
         *,
-        provider: Optional[SpaceSupportingProvider] = None,
+        provider: SpaceSupportingProvider | None = None,
     ) -> None:
         """Rename a file or directory."""
         if src_space_specifier != dst_space_specifier:
-            raise AttributeError(
-                "Moving files between different spaces is not supported"
-            )
+            raise AttributeError("Moving files between different spaces is not supported")
 
         dst_space_canonical_fqn = dst_space_specifier
 
@@ -570,9 +566,7 @@ class OnedataFileRESTClient:
             "X-CDMI-Specification-Version": "1.1.1",
             "Content-type": "application/cdmi-object",
         }
-        url = (
-            f"https://{provider.domain}/cdmi/{dst_space_canonical_fqn}/{dst_file_path}"
-        )
+        url = f"https://{provider.domain}/cdmi/{dst_space_canonical_fqn}/{dst_file_path}"
 
         data = {"move": f"{src_space_specifier}/{src_file_path}"}
 
@@ -580,7 +574,7 @@ class OnedataFileRESTClient:
 
     @staticmethod
     def _ensure_provider(
-        provider: Optional[SpaceSupportingProvider],
+        provider: SpaceSupportingProvider | None,
     ) -> SpaceSupportingProvider:
         if provider is None:
             raise ValueError("Missing required 'provider' argument.")
@@ -591,17 +585,15 @@ class OnedataFileRESTClient:
         self,
         space_specifier: SpaceSpecifier,
         *,
-        file_path: Optional[FilePath] = None,
-        file_id: Optional[FileId] = None,
+        file_path: FilePath | None = None,
+        file_id: FileId | None = None,
         provider: SpaceSupportingProvider,
     ) -> FileId:
         if file_id is not None:
             return file_id
 
         if file_path is not None:
-            file_id = self.get_file_id(
-                space_specifier, file_path=file_path, provider=provider
-            )
+            file_id = self.get_file_id(space_specifier, file_path=file_path, provider=provider)
             return typing.cast(FileId, file_id)
 
         return self.get_space_id(space_specifier)

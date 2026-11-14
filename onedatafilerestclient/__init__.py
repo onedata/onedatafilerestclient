@@ -1,4 +1,3 @@
-# coding: utf-8
 """onedatafilerestclient module."""
 
 __author__ = "Bartek Kryza"

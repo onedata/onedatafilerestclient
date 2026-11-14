@@ -1,4 +1,3 @@
-# coding: utf-8
 """Onezone REST API client."""
 
 __author__ = "Bartosz Walkowicz"
@@ -10,7 +9,7 @@ import itertools
 import time
 import typing
 from functools import lru_cache
-from typing import Dict, Final, List, Optional, Tuple, TypedDict, cast
+from typing import Final, TypedDict, cast
 
 from .errors import SpaceNotFoundError
 from .http_client import HttpClient
@@ -35,7 +34,7 @@ class SpaceDetails(TypedDict):
     """
 
     name: str
-    supports: Dict[ProviderId, SpaceSupportAttributes]
+    supports: dict[ProviderId, SpaceSupportAttributes]
 
 
 class ProviderDetails(TypedDict):
@@ -59,8 +58,8 @@ class DataAccessScope(TypedDict):
     """
 
     readonly: bool
-    spaces: Dict[SpaceId, SpaceDetails]
-    providers: Dict[ProviderId, ProviderDetails]
+    spaces: dict[SpaceId, SpaceDetails]
+    providers: dict[ProviderId, ProviderDetails]
 
 
 class AccessTokenScope(TypedDict):
@@ -83,10 +82,10 @@ class OnezoneRESTClient:
 
     _host: str
     _token: str
-    _alt_space_fqn_separators: List[str]
+    _alt_space_fqn_separators: list[str]
     _http_client: HttpClient
 
-    _token_scope_cache: Optional[AccessTokenScope] = None
+    _token_scope_cache: AccessTokenScope | None = None
     _token_scope_cache_valid_until_ns: int = 0
     _token_scope_cache_time_limit_ns: int = _TOKEN_SCOPE_CACHE_TIME_LIMIT_NS
 
@@ -95,7 +94,7 @@ class OnezoneRESTClient:
         host: str,
         token: str,
         *,
-        alt_space_fqn_separators: Optional[List[str]] = None,
+        alt_space_fqn_separators: list[str] | None = None,
         verify_ssl: bool = True,
     ):
         """Construct OnezoneRESTClient instance."""
@@ -106,9 +105,9 @@ class OnezoneRESTClient:
 
         # lru_cache cannot be used as decorator, as we want to have a separate
         # cache for each OnezoneRESTClient instance
-        self._get_space_id_by_name_cache = lru_cache(
-            maxsize=_SPACE_ID_CACHE_SIZE_LIMIT
-        )(self._resolve_space_id_by_name)
+        self._get_space_id_by_name_cache = lru_cache(maxsize=_SPACE_ID_CACHE_SIZE_LIMIT)(
+            self._resolve_space_id_by_name
+        )
 
     def __eq__(self, other: object) -> bool:
         """Compare 2 instances of OnezoneRESTClient."""
@@ -133,36 +132,29 @@ class OnezoneRESTClient:
         self._ensure_cached_token_scope_is_up_to_date()
         return cast(AccessTokenScope, copy.deepcopy(self._token_scope_cache))
 
-    def list_spaces(self) -> List[SpaceSpecifier]:
+    def list_spaces(self) -> list[SpaceSpecifier]:
         """List all spaces available for the current token."""
         token_scope = self.infer_token_scope()
         space_registry = token_scope["dataAccessScope"]["spaces"]
 
         all_space_refs = [
-            (space_details["name"], space_id)
-            for space_id, space_details in space_registry.items()
+            (space_details["name"], space_id) for space_id, space_details in space_registry.items()
         ]
         all_space_refs.sort()
 
-        result: List[SpaceSpecifier] = []
-        for space_name, refs_iter in itertools.groupby(
-            all_space_refs, key=lambda x: x[0]
-        ):
+        result: list[SpaceSpecifier] = []
+        for space_name, refs_iter in itertools.groupby(all_space_refs, key=lambda x: x[0]):
             refs_list = list(refs_iter)
             if len(refs_list) > 1:
                 # Multiple spaces with the same name, use fully qualified name
-                result.extend(
-                    pack_space_canonical_fqn(*space_ref) for space_ref in refs_list
-                )
+                result.extend(pack_space_canonical_fqn(*space_ref) for space_ref in refs_list)
             else:
                 # Only one space with this name, use the name alone
                 result.append(space_name)
 
         return result
 
-    def ensure_space_canonical_fqn(
-        self, space_specifier: SpaceSpecifier
-    ) -> SpaceCanonicalFQN:
+    def ensure_space_canonical_fqn(self, space_specifier: SpaceSpecifier) -> SpaceCanonicalFQN:
         """Convert a SpaceSpecifier to SpaceCanonicalFQN."""
         if is_canonical_fully_qualified_space_name(space_specifier):
             return space_specifier
@@ -188,7 +180,7 @@ class OnezoneRESTClient:
 
     def _unpack_if_space_alt_fqn(
         self, space_specifier: SpaceSpecifier
-    ) -> Optional[Tuple[SpaceName, SpaceId]]:
+    ) -> tuple[SpaceName, SpaceId] | None:
         access_token_scope = self.infer_token_scope()
         all_spaces = access_token_scope["dataAccessScope"]["spaces"]
 
@@ -240,16 +232,14 @@ def is_canonical_fully_qualified_space_name(space_specifier: SpaceSpecifier) -> 
     return "@" in space_specifier
 
 
-def pack_space_canonical_fqn(
-    space_name: SpaceName, space_id: SpaceId
-) -> SpaceCanonicalFQN:
+def pack_space_canonical_fqn(space_name: SpaceName, space_id: SpaceId) -> SpaceCanonicalFQN:
     """Create space canonical fully qualified name using space name and id."""
     return f"{space_name}@{space_id}"
 
 
 def unpack_space_canonical_fqn(
     space_fqn: SpaceCanonicalFQN,
-) -> Tuple[SpaceName, SpaceId]:
+) -> tuple[SpaceName, SpaceId]:
     """Infer space name and id from canonical fully qualified space name."""
     space_name, space_id = space_fqn.split("@")
     return space_name, space_id
