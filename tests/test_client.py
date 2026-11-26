@@ -588,7 +588,8 @@ def test_get_selected_attributes(client: OnedataFileRESTClient):
     "posix_permissions_input_min_version, exp_key",
     [
         (Version("21.2.1"), "posixPermissions"),
-        # the provider counts as older than the version that takes posixPermissions
+        # a minimum far ahead of any real provider: the test's provider is older
+        # than it, so the client sends mode
         (Version("300.1.1"), "mode"),
     ],
 )
