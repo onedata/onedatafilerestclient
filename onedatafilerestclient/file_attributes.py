@@ -25,6 +25,9 @@ else:
 
 _MIN_SUPPORTED_PROVIDER_API_VERSION: Final[Version] = Version("21.2.1")
 _PROVIDER_SUPPORTING_CAMEL_CASE_API_KEYS_MIN_VERSION: Final[Version] = Version("21.2.5")
+_PROVIDER_SUPPORTING_POSIX_PERMISSIONS_INPUT_MIN_VERSION: Final[Version] = Version(
+    "25.0"
+)
 
 _NOT_SUPPORTED_ATTR_ERROR_DETAILS_FMT: Final[str] = (
     "The provider chosen for this space ({domain}) is in version ({version}) "
@@ -304,6 +307,20 @@ def normalize_file_attrs_json(
         }
 
     return cast(FileAttrsJson, sanitized_file_attrs_json)
+
+
+def get_posix_permissions_input_key(
+    provider: SpaceSupportingProvider,
+) -> Literal["posixPermissions", "mode"]:
+    """Return the key under which the provider takes POSIX permissions on input.
+
+    Providers older than 25.0 take only `mode`: they ignore
+    `posixPermissions` when creating a file, and refuse to set attributes
+    without `mode`.
+    """
+    if provider.version < _PROVIDER_SUPPORTING_POSIX_PERMISSIONS_INPUT_MIN_VERSION:
+        return "mode"
+    return "posixPermissions"
 
 
 def _get_snake_case_attr_key(attr_key: FileAttrKey) -> str:

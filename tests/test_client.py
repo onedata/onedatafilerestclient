@@ -5,8 +5,10 @@ import json
 import os
 import random
 import time
+import warnings
 from contextlib import contextmanager
 from typing import get_args
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 import requests
@@ -194,7 +196,9 @@ def test_provider_selector(
         assert _get_selected_provider(client, space_specifier).domain == provider_domain
 
         random_mode = random.choice(["777", "775", "773", "771", "770"])
-        client.set_attributes(space_specifier, {"mode": random_mode}, file_id=file_id)
+        client.set_attributes(
+            space_specifier, {"posixPermissions": random_mode}, file_id=file_id
+        )
         assert _get_selected_provider(client, space_specifier).domain == provider_domain
 
     # provider 'first_choice_provider' is chosen with accordance to
@@ -283,7 +287,9 @@ def test_provider_selector_with_readonly_provider(
         if write_provider_domain is None:
             write_provider_domain = read_provider_domain
         random_mode = random.choice(["777", "775", "773", "771", "770"])
-        client.set_attributes(space_specifier, {"mode": random_mode}, file_id=file_id)
+        client.set_attributes(
+            space_specifier, {"posixPermissions": random_mode}, file_id=file_id
+        )
         assert get_selected_provider_domain(True) == write_provider_domain
 
     # provider 'first_choice_provider' is chosen with accordance to
@@ -306,7 +312,9 @@ def test_provider_selector_with_readonly_provider(
         assert get_selected_provider_domain(False) == first_choice_provider
 
         with pytest.raises(NoAvailableProviderForSpaceError) as exc_info:
-            client.set_attributes(space_specifier, {"mode": "777"}, file_id=file_id)
+            client.set_attributes(
+                space_specifier, {"posixPermissions": "777"}, file_id=file_id
+            )
 
         assert exc_info.value.args == (_ensure_fqn(space_specifier, client),)
 
@@ -324,7 +332,9 @@ def test_provider_selector_with_readonly_provider(
     # but read should still work using fallback
     with _mock_http_client([second_choice_provider]):
         with pytest.raises(NoAvailableProviderForSpaceError) as exc_info:
-            client.set_attributes(space_specifier, {"mode": "777"}, file_id=file_id)
+            client.set_attributes(
+                space_specifier, {"posixPermissions": "777"}, file_id=file_id
+            )
 
         assert exc_info.value.args == (_ensure_fqn(space_specifier, client),)
 
@@ -450,7 +460,9 @@ def test_provider_selector_with_disabled_graylisting(
         assert _get_selected_provider(client, space_specifier).domain == provider_domain
 
         random_mode = random.choice(["777", "775", "773", "771", "770"])
-        client.set_attributes(space_specifier, {"mode": random_mode}, file_id=file_id)
+        client.set_attributes(
+            space_specifier, {"posixPermissions": random_mode}, file_id=file_id
+        )
         assert _get_selected_provider(client, space_specifier).domain == provider_domain
 
     # provider 'first_choice_provider' is chosen with accordance to
@@ -564,7 +576,29 @@ def test_get_selected_attributes(client: OnedataFileRESTClient):
         assert exp_attrs == sorted(space_attrs.keys())
 
 
-def test_set_attributes(client: OnedataFileRESTClient):
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        {"posixPermissions": "553"},
+        {"mode": "553"},
+        {"posixPermissions": "553", "mode": "777"},
+    ],
+)
+@pytest.mark.parametrize(
+    "posix_permissions_input_min_version, exp_key",
+    [
+        (Version("21.2.1"), "posixPermissions"),
+        # a minimum far ahead of any real provider: the test's provider is older
+        # than it, so the client sends mode
+        (Version("300.1.1"), "mode"),
+    ],
+)
+def test_set_attributes(
+    client: OnedataFileRESTClient,
+    attributes,
+    posix_permissions_input_min_version,
+    exp_key,
+):
     """Test 'set_attributes' method."""
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
 
@@ -577,10 +611,54 @@ def test_set_attributes(client: OnedataFileRESTClient):
     file_attrs = client.get_attributes(space_specifier, **file_selector)
     assert file_attrs["posixPermissions"] == "775"
 
-    client.set_attributes(space_specifier, {"mode": "553"}, **file_selector)
-    file_attrs = client.get_attributes(space_specifier, **file_selector)
+    with _mock_min_provider_version_supporting_posix_permissions_input(
+        posix_permissions_input_min_version
+    ):
+        with _capture_http_requests() as sent_requests:
+            with warnings.catch_warnings(record=True) as caught_warnings:
+                warnings.simplefilter("always")
+                client.set_attributes(space_specifier, attributes, **file_selector)
 
+    # posixPermissions wins over mode, and goes under the key the provider takes
+    assert [
+        data
+        for method, url, data in sent_requests
+        if method == "PUT" and f"/data/{file_id}" in url
+    ] == [{exp_key: "553"}]
+
+    deprecation_warnings = [
+        w for w in caught_warnings if issubclass(w.category, DeprecationWarning)
+    ]
+    if "mode" in attributes:
+        # the warning points at the caller, past the client's decorators
+        assert [w.filename for w in deprecation_warnings] == [__file__]
+    else:
+        assert not deprecation_warnings
+
+    file_attrs = client.get_attributes(space_specifier, **file_selector)
     assert file_attrs["posixPermissions"] == "553"
+
+
+@pytest.mark.parametrize("mode, exp_posix_permissions", [(0, "000"), (0o750, "750")])
+def test_create_file_with_mode(
+    client: OnedataFileRESTClient, mode, exp_posix_permissions
+):
+    """Test 'create_file' method with permissions, `0` included."""
+    space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
+
+    file_path = random_path()
+    with _capture_http_requests() as sent_requests:
+        file_id = client.create_file(
+            space_specifier, file_path, mode=mode, create_parents=True
+        )
+
+    [create_url] = [url for method, url, _ in sent_requests if method == "PUT"]
+    query = parse_qs(urlparse(create_url).query)
+    assert query["posixPermissions"] == [f"{mode:o}"]
+    assert "mode" not in query
+
+    file_attrs = client.get_attributes(space_specifier, file_id=file_id)
+    assert file_attrs["posixPermissions"] == exp_posix_permissions
 
 
 def test_list_children(client: OnedataFileRESTClient):
@@ -702,7 +780,7 @@ def test_eacces_file(onezone_ip, onezone_space_member_token):
     file_id = client.create_file(space_specifier, file_path, create_parents=True)
     file_selector = _random_file_selector(file_id, file_path)
 
-    client.set_attributes(space_specifier, {"mode": "000"}, **file_selector)
+    client.set_attributes(space_specifier, {"posixPermissions": "000"}, **file_selector)
 
     print(_get_selected_provider(client, space_specifier).domain)
     with pytest.raises(OnedataRESTError) as exc_info:
@@ -985,6 +1063,45 @@ def _mock_http_client(raise_connection_error_for_provider_domains):
     finally:
         # pylint: disable=W0212
         HttpClient._send_request = original_send_request_method
+
+
+@contextmanager
+def _capture_http_requests():
+    # pylint: disable=C0415
+    from onedatafilerestclient.http_client import HttpClient
+
+    # pylint: disable=W0212
+    original_send_request_method = HttpClient._send_request
+    sent_requests = []
+
+    def capturing_send_request(self, method, url, *args, **kwargs):
+        data = args[0] if args else kwargs.get("data")
+        sent_requests.append((method, url, data))
+        return original_send_request_method(self, method, url, *args, **kwargs)
+
+    try:
+        # pylint: disable=W0212
+        HttpClient._send_request = capturing_send_request
+        yield sent_requests
+    finally:
+        # pylint: disable=W0212
+        HttpClient._send_request = original_send_request_method
+
+
+@contextmanager
+def _mock_min_provider_version_supporting_posix_permissions_input(mock_version):
+    # pylint: disable=C0415
+    import onedatafilerestclient.file_attributes as fa
+
+    # pylint: disable=W0212
+    original_version = fa._PROVIDER_SUPPORTING_POSIX_PERMISSIONS_INPUT_MIN_VERSION
+    try:
+        # pylint: disable=W0212
+        fa._PROVIDER_SUPPORTING_POSIX_PERMISSIONS_INPUT_MIN_VERSION = mock_version
+        yield
+    finally:
+        # pylint: disable=W0212
+        fa._PROVIDER_SUPPORTING_POSIX_PERMISSIONS_INPUT_MIN_VERSION = original_version
 
 
 @contextmanager
