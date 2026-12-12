@@ -1,4 +1,3 @@
-# coding: utf-8
 """Provider selector utilities.
 
 Key behaviour:
@@ -15,13 +14,14 @@ Key behaviour:
 """
 
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import logging
 import time
+from collections.abc import Iterator
 from datetime import datetime
-from typing import Dict, Final, Iterator, List, NamedTuple, Optional, Tuple
+from typing import Final, NamedTuple
 
 from packaging.version import Version, parse
 
@@ -53,18 +53,18 @@ class SpaceSupportingProvider(NamedTuple):
 class ProviderSelector:
     """Selector responsible for choosing available provider(s) for space."""
 
-    preferred_providers: List[str]
+    preferred_providers: list[str]
     disable_graylisting: bool
 
     _cache_size_limit: int = _CACHE_SIZE_LIMIT
-    _provider_for_space_cache: Dict[SpaceSpecifier, SpaceSupportingProvider]
-    _provider_graylist_cache: Dict[Tuple[ProviderId, SpaceId], int]
+    _provider_for_space_cache: dict[SpaceSpecifier, SpaceSupportingProvider]
+    _provider_graylist_cache: dict[tuple[ProviderId, SpaceId], int]
     _graylist_time_limit_ns: int = _GRAYLIST_TIME_LIMIT_NS
 
     def __init__(
         self,
         *,
-        preferred_providers: Optional[List[ProviderSpecifier]] = None,
+        preferred_providers: list[ProviderSpecifier] | None = None,
         disable_graylisting: bool = False,
     ) -> None:
         """Construct ProviderSelector instance."""
@@ -142,9 +142,7 @@ class ProviderSelector:
             except_readonly=except_readonly,
         ):
             if self.is_graylisted(provider.id, space_id):
-                msg = (
-                    "Using graylisted provider '%s' (id: %s) for space '%s' as fallback"
-                )
+                msg = "Using graylisted provider '%s' (id: %s) for space '%s' as fallback"
             else:
                 msg = "Designating active provider '%s' (id: %s) to handle requests for space '%s'"
 
@@ -162,7 +160,7 @@ class ProviderSelector:
         *,
         oz_rest_client: OnezoneRESTClient,
         except_readonly: bool = False,
-    ) -> List[SpaceSupportingProvider]:
+    ) -> list[SpaceSupportingProvider]:
         """List providers, appending graylisted ones as a fallback."""
         space_id = oz_rest_client.get_space_id(space_specifier)
 
@@ -192,8 +190,8 @@ class ProviderSelector:
         return sorted_active_providers
 
     def _sort_providers(
-        self, providers: List[SpaceSupportingProvider]
-    ) -> List[SpaceSupportingProvider]:
+        self, providers: list[SpaceSupportingProvider]
+    ) -> list[SpaceSupportingProvider]:
         preferred_providers = []
         remaining_providers = []
 
@@ -241,20 +239,16 @@ class ProviderSelector:
         if not provider.online:
             return False
 
-        if provider.version < _MIN_SUPPORTED_PROVIDER_VERSION:
-            return False
-
-        return True
+        return provider.version >= _MIN_SUPPORTED_PROVIDER_VERSION
 
     def _fetch_provider_from_cache(
         self, cache_key: str, space_id: SpaceId, except_readonly: bool
     ) -> Iterator[SpaceSupportingProvider]:
         provider = self._provider_for_space_cache.get(cache_key)
-        if provider is not None:
-            if (not except_readonly) or (
-                except_readonly and not provider.readonly_support
-            ):
-                if not self.is_graylisted(provider.id, space_id):
-                    yield provider
+        if provider is not None and (
+            (not except_readonly) or (except_readonly and not provider.readonly_support)
+        ):
+            if not self.is_graylisted(provider.id, space_id):
+                yield provider
 
-                del self._provider_for_space_cache[cache_key]
+            del self._provider_for_space_cache[cache_key]

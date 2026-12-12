@@ -1,4 +1,3 @@
-# coding: utf-8
 """Definitions and utilities for handling file attributes.
 
 Refer to the API specification for more information:
@@ -10,7 +9,7 @@ __copyright__ = "Copyright (C) 2024 Onedata"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import sys
-from typing import Any, Dict, Final, List, Literal, Optional, Tuple, Union, cast
+from typing import Any, Final, Literal, cast
 
 from packaging.version import Version
 
@@ -18,16 +17,16 @@ from .errors import OnedataRESTError
 from .provider_selector import SpaceSupportingProvider
 
 if sys.version_info < (3, 11):
-    from typing_extensions import TypeAlias, TypedDict
+    from typing import TypeAlias
+
+    from typing_extensions import TypedDict
 else:
     from typing import TypeAlias, TypedDict
 
 
 _MIN_SUPPORTED_PROVIDER_API_VERSION: Final[Version] = Version("21.2.1")
 _PROVIDER_SUPPORTING_CAMEL_CASE_API_KEYS_MIN_VERSION: Final[Version] = Version("21.2.5")
-_PROVIDER_SUPPORTING_POSIX_PERMISSIONS_INPUT_MIN_VERSION: Final[Version] = Version(
-    "25.0"
-)
+_PROVIDER_SUPPORTING_POSIX_PERMISSIONS_INPUT_MIN_VERSION: Final[Version] = Version("25.0")
 
 _NOT_SUPPORTED_ATTR_ERROR_DETAILS_FMT: Final[str] = (
     "The provider chosen for this space ({domain}) is in version ({version}) "
@@ -69,9 +68,7 @@ BasicFileAttrKey: TypeAlias = Literal[
     "archiveRecallRootFileId",
 ]
 
-_MIN_PROVIDER_VERSION_SUPPORTING_BASIC_ATTR_KEY: Final[
-    Dict[BasicFileAttrKey, Version]
-] = {
+_MIN_PROVIDER_VERSION_SUPPORTING_BASIC_ATTR_KEY: Final[dict[BasicFileAttrKey, Version]] = {
     "fileId": _MIN_SUPPORTED_PROVIDER_API_VERSION,
     "index": _MIN_SUPPORTED_PROVIDER_API_VERSION,
     "type": _MIN_SUPPORTED_PROVIDER_API_VERSION,
@@ -110,9 +107,9 @@ XattrKey: TypeAlias = str
 File extended attribute in the form xattr.<NAME>
 """
 
-FileAttrKey = Union[BasicFileAttrKey, XattrKey]
+FileAttrKey = BasicFileAttrKey | XattrKey
 
-_SNAKE_CASE_BASIC_FILE_ATTR_KEYS: Final[Dict[BasicFileAttrKey, str]] = {
+_SNAKE_CASE_BASIC_FILE_ATTR_KEYS: Final[dict[BasicFileAttrKey, str]] = {
     "fileId": "file_id",
     "index": "index",
     "type": "type",
@@ -131,7 +128,7 @@ _SNAKE_CASE_BASIC_FILE_ATTR_KEYS: Final[Dict[BasicFileAttrKey, str]] = {
     "hardlinkCount": "hardlinks_count",
 }
 
-_DEFAULT_API_FILE_ATTR_KEYS: Final[List[FileAttrKey]] = [
+_DEFAULT_API_FILE_ATTR_KEYS: Final[list[FileAttrKey]] = [
     "fileId",
     "parentFileId",
     "name",
@@ -152,9 +149,7 @@ _DEFAULT_API_FILE_ATTR_KEYS: Final[List[FileAttrKey]] = [
 
 FileType: TypeAlias = Literal["REG", "DIR", "SYMLNK"]
 ProtectionFlag: TypeAlias = Literal["data_protection", "metadata_protection"]
-InheritancePath: TypeAlias = Literal[
-    "none", "direct", "ancestor", "direct_and_ancestor"
-]
+InheritancePath: TypeAlias = Literal["none", "direct", "ancestor", "direct_and_ancestor"]
 
 
 class FileAttrsJson(TypedDict, total=False):
@@ -173,37 +168,37 @@ class FileAttrsJson(TypedDict, total=False):
     type: FileType
     activePermissionsType: Literal["posix", "acl"]
     posixPermissions: str
-    acl: List[Any]
+    acl: list[Any]
     name: str
-    conflictingName: Optional[str]
+    conflictingName: str | None
     path: str
-    parentFileId: Optional[str]
+    parentFileId: str | None
     displayGid: int
     displayUid: int
     creationTime: int
     atime: int
     mtime: int
     ctime: int
-    size: Optional[int]
-    isFullyReplicatedLocally: Optional[bool]
+    size: int | None
+    isFullyReplicatedLocally: bool | None
     localReplicationRate: float
     originProviderId: str
-    directShareIds: List[str]
+    directShareIds: list[str]
     ownerUserId: str
     hardlinkCount: int
-    symlinkValue: Optional[str]
+    symlinkValue: str | None
     hasCustomMetadata: bool
-    effProtectionFlags: List[ProtectionFlag]
-    effDatasetProtectionFlags: List[ProtectionFlag]
+    effProtectionFlags: list[ProtectionFlag]
+    effDatasetProtectionFlags: list[ProtectionFlag]
     effDatasetInheritancePath: InheritancePath
     effQosInheritancePath: InheritancePath
     aggregateQosStatus: Literal["fulfilled", "pending", "impossible"]
-    archiveRecallRootFileId: Optional[str]
+    archiveRecallRootFileId: str | None
 
 
 def build_http_get_file_attr_params(
-    provider: SpaceSupportingProvider, requested_attr_keys: Optional[List[FileAttrKey]]
-) -> Tuple[Optional[str], Optional[Dict[str, List[str]]]]:
+    provider: SpaceSupportingProvider, requested_attr_keys: list[FileAttrKey] | None
+) -> tuple[str | None, dict[str, list[str]] | None]:
     """Build query string and body for HTTP request to retrieve file attributes.
 
     NOTE: In case not all requested attributes are supported by selected
@@ -231,8 +226,8 @@ def build_http_get_file_attr_params(
 
 
 def build_http_list_children_attrs_params(
-    provider: SpaceSupportingProvider, requested_attr_keys: Optional[List[FileAttrKey]]
-) -> Tuple[Optional[str], Optional[Dict[str, List[str]]]]:
+    provider: SpaceSupportingProvider, requested_attr_keys: list[FileAttrKey] | None
+) -> tuple[str | None, dict[str, list[str]] | None]:
     """Build query string and body for HTTP request to retrieve file attributes.
 
     NOTE: In case not all requested attributes are supported by selected
@@ -256,15 +251,13 @@ def build_http_list_children_attrs_params(
 
 
 def _assert_attr_keys_supported(
-    provider: SpaceSupportingProvider, attr_keys: List[FileAttrKey]
+    provider: SpaceSupportingProvider, attr_keys: list[FileAttrKey]
 ) -> None:
     for attr_key in attr_keys:
         _assert_attr_key_supported(provider, attr_key)
 
 
-def _assert_attr_key_supported(
-    provider: SpaceSupportingProvider, attr_key: FileAttrKey
-) -> None:
+def _assert_attr_key_supported(provider: SpaceSupportingProvider, attr_key: FileAttrKey) -> None:
     if attr_key.startswith("xattr."):
         min_required_version = _PROVIDER_SUPPORTING_CAMEL_CASE_API_KEYS_MIN_VERSION
     else:
@@ -288,8 +281,8 @@ def _assert_attr_key_supported(
 
 def normalize_file_attrs_json(
     provider: SpaceSupportingProvider,
-    requested_attr_keys: Optional[List[FileAttrKey]],
-    file_attrs_json: Dict[str, Any],
+    requested_attr_keys: list[FileAttrKey] | None,
+    file_attrs_json: dict[str, Any],
 ) -> FileAttrsJson:
     """Translate attributes api keys to current ones for older providers."""
     if not requested_attr_keys:

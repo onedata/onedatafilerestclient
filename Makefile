@@ -1,114 +1,115 @@
-.PHONY: submodules venv init format black-check static-analysis type-check lint test-with-clean test-without-clean dist pypi_check pypi_upload
+# the directory of the import package
+PKG := onedatafilerestclient
+# the repo's name; it names the junit file
+REPO := onedatafilerestclient
+# the distribution's name on PyPI
+PYPI_NAME := onedatafilerestclient
 
-STATIC_ANALYSER_IMAGE := "docker.onedata.org/python_static_analyser:v9"
-SRC_FILES := onedatafilerestclient/ tests/ setup.py
+# the test master's image; the tests run in it against a one-env deployment
+TEST_IMAGE := docker.onedata.org/python_static_analyser:v9
+# Bamboo tests on the oldest Python the package supports, a developer on 3.12;
+# `make test TEST_PYTHON=3.13` picks another
+TEST_PYTHON ?= $(if $(bamboo_planRepository_branchName),3.10,3.12)
 
-UID := $(shell id -u)
-GID := $(shell id -g)
+.DEFAULT_GOAL := help
+.PHONY: help sync submodules uv-version format format-check static-analysis type-check lint \
+	test test-with-clean test-without-clean check dist pypi_check pypi_upload assert_uploaded clean
 
-define docker_run
-	docker run --rm -i -v $(CURDIR):$(CURDIR) -w $(CURDIR) -u $(UID):$(GID) $(STATIC_ANALYSER_IMAGE) $1
-endef
+bold := $(shell tput bold 2>/dev/null)
+normal := $(shell tput sgr0 2>/dev/null)
+blue := $(shell tput setaf 4 2>/dev/null)
 
-bold := $(shell tput bold)
-normal := $(shell tput sgr0)
-blue := $(shell tput setaf 4)
-
-# Function to print target name
 define print_target
 	@echo ""
 	@echo "$(blue)$(bold)$@:$(normal)"
 endef
 
-##
-## Initialize project
-##
+define run_tests
+	./ct_run.py --verbose --image $(TEST_IMAGE) --onenv-config tests/test_env_config.yaml $1 \
+		--python-args "-m uv run --frozen --python $(TEST_PYTHON) pytest -s -x --cov=$(PKG) \
+		--cov-report=term-missing --junitxml=$(REPO)-tests-results.xml tests"
+endef
 
-submodules:
+# `make help` lists the targets: a `##@ section` line opens a group, and the text
+# after `##` on a target's line describes it.
+help:
+	@awk 'BEGIN{FS=":.*## "} /^##@ /{printf "\n%s:\n",substr($$0,5)} /^[a-z][a-zA-Z0-9_-]*:.*## /{printf "  %-20s %s\n",$$1,$$2}' $(MAKEFILE_LIST)
+
+##@ dev
+
+sync: ## create or update .venv (uv sync)
+	$(call print_target)
+	uv sync
+
+submodules: ## fetch bamboos and one-env, which the tests' deployment needs
 	$(call print_target)
 	git submodule sync --recursive ${submodule}
 	git submodule update --init --recursive ${submodule}
 
-venv: SHELL:=/bin/bash
-venv:
+uv-version: ## print uv's version, so that a CI agent's shows in the build log
+	@uv --version
+
+##@ checks
+
+format: ## ruff: apply the fixes, then format
 	$(call print_target)
-	if [ ! -d "venv" ]; then virtualenv -p /usr/bin/python3 venv; fi
-	if [ "x${VIRTUAL_ENV}" == "x" ]; then . venv/bin/activate; fi
+	uv run ruff check --fix --exit-zero .
+	uv run ruff format .
 
-init: venv submodules
+format-check: ## ruff format --check
 	$(call print_target)
-	pip install -r requirements-dev.txt
+	uv run ruff format --check .
 
-##
-## Formatting
-##
-
-format:
+static-analysis: ## ruff check
 	$(call print_target)
-	$(call docker_run, isort -rc $(SRC_FILES))
-	$(call docker_run, black --fast $(SRC_FILES))
+	uv run ruff check .
 
-##
-## Linting
-##
-define run_python_command
-	./ct_run.py --verbose --image $(STATIC_ANALYSER_IMAGE) --no-clean --python-args $1
-endef
-
-black-check:
+type-check: ## mypy
 	$(call print_target)
-	$(call docker_run, black $(SRC_FILES) --check) || (echo "Code failed Black format checking. Please run 'make format' before commiting your changes."; exit 1)
+	uv run mypy $(PKG)
 
-static-analysis:
-	$(call print_target)
-	$(call run_python_command, "-m pylint $(SRC_FILES) --rcfile=.pylintrc --recursive=y")
-
-type-check:
-	$(call print_target)
-	$(call run_python_command, "-m tox -e mypy")
-
-lint: black-check static-analysis type-check
+lint: uv-version format-check static-analysis type-check ## format-check + static-analysis + type-check
 	@:
 
-##
-## Testing
-##
+test: test-with-clean ## the tests, against a one-env deployment made for them
+	@:
 
-define run_tests
-	./ct_run.py --verbose --image $(STATIC_ANALYSER_IMAGE) --onenv-config tests/test_env_config.yaml -s -x --junitxml=onedatafilerestclient-tests-results.xml $1
-endef
-
-test-with-clean:
+test-with-clean: uv-version ## deploy one-env, run the tests, clean the deployment
 	$(call print_target)
-	$(call run_tests, --suite tests)
+	$(call run_tests)
 
-test-without-clean:
+test-without-clean: uv-version ## as test-with-clean, but keep the deployment
 	$(call print_target)
-	$(call run_tests, --no-clean --suite tests)
+	$(call run_tests,--no-clean)
 
-##
-## Release
-##
+check: lint test ## lint + test
+	@:
 
-PYPI_PACKAGE_NAME := onedatafilerestclient
+##@ release
 
-dist:
+dist: ## build the wheel and the source distribution into dist/
 	$(call print_target)
-	python3 -m build
+	rm -rf dist
+	uv build
 
-pypi_check: dist
+pypi_check: dist ## check the distributions with twine
 	$(call print_target)
-	python3 -m twine check dist/*
+	uvx twine check dist/*
 
-pypi_upload: pypi_check
+pypi_upload: pypi_check ## upload the distributions to PyPI with twine (~/.pypirc)
 	$(call print_target)
-	python3 -m twine upload --verbose dist/*
+	uvx twine upload --verbose dist/*
 
-assert_uploaded:
+assert_uploaded: ## fail unless the package's version is on PyPI
 	$(call print_target)
-	@VERSION=$$(grep "__version__ =" setup.py | sed -E 's/__version__ = "([^\"]+)"/\1/'); \
-	echo "Parsed version: $$VERSION"; \
-	SANITIZED_VERSION=$$($(call docker_run, python3 -c "from packaging.version import Version; print(Version('$$VERSION'))")); \
-	echo "Sanitized version: $$SANITIZED_VERSION"; \
-	$(call docker_run, python3 -m pip install $(PYPI_PACKAGE_NAME)==$$SANITIZED_VERSION) --break-system-packages --dry-run || \
-	(echo "Version $$SANITIZED_VERSION of package $(PYPI_PACKAGE_NAME) is NOT available on PyPI."; exit 1)
+	@VERSION=$$(sed -nE 's/^__version__ = "([^"]+)"/\1/p' $(PKG)/__init__.py); \
+	echo "Version: $$VERSION"; \
+	echo "$(PYPI_NAME)==$$VERSION" | uv pip compile --no-deps --quiet --no-header - || \
+	(echo "Version $$VERSION of $(PYPI_NAME) is NOT available on PyPI."; exit 1)
+
+##@ housekeeping
+
+clean: ## remove the tools' caches, and what a build or a test run left
+	rm -rf build dist *.egg-info .ruff_cache .mypy_cache .pytest_cache .coverage $(REPO)-tests-results.xml
+	@find . -name __pycache__ -type d -prune -not -path "./bamboos/*" -not -path "./one-env/*" \
+		-exec rm -rf {} + 2>/dev/null || true

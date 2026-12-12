@@ -1,4 +1,3 @@
-# coding: utf-8
 """Definitions of environment constants used in tests."""
 
 __author__ = "Bartek Kryza"

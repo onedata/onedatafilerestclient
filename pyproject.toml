@@ -1,0 +1,93 @@
+[project]
+name = "onedatafilerestclient"
+dynamic = ["version"]
+description = "Onedata REST file API client"
+readme = "README.md"
+# the oldest Python that the published package supports
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+authors = [
+    { name = "Bartek Kryza", email = "bkryza@gmail.com" },
+]
+keywords = ["Onedata"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: System :: Filesystems",
+]
+# the bounds of the published releases: a raised lower bound narrows what the
+# library's users can install next to it
+dependencies = [
+    "packaging",
+    "requests",
+    "typing-extensions>=4.3.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/onedata/onedatafilerestclient"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# the release assistant bumps `__version__` there
+[tool.hatch.version]
+path = "onedatafilerestclient/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["onedatafilerestclient"]
+
+# the bamboos and one-env submodules stay out of the source distribution
+[tool.hatch.build.targets.sdist]
+only-include = ["onedatafilerestclient", "tests", "README.md", "LICENSE.txt"]
+
+# development tools; never shipped with the package
+[dependency-groups]
+dev = [
+    "ruff>=0.15",
+    "mypy>=2.1",
+    "pytest>=8",
+    "pytest-cov>=5",
+    "types-requests>=2.32",
+]
+
+[tool.uv]
+# the oldest uv checked to read uv.lock
+required-version = ">=0.5.31"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# without this, `ruff format` rewrites the Python blocks of Markdown files;
+# bamboos and one-env are submodules of other repos
+extend-exclude = ["*.md", "bamboos", "one-env"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "PL"]
+ignore = [
+    "PLR0913",  # too-many-arguments: the client's public methods take their options as arguments
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**/*.py" = [
+    "PLR2004",  # magic numbers are the point of test assertions
+    "PLC0415",  # imports inside test functions are fine for locality
+]
+"__init__.py" = ["F401"]  # re-exports
+
+[tool.mypy]
+python_version = "3.10"
+# the package passed `mypy --strict` before it moved to this configuration
+strict = true
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+testpaths = ["tests"]

@@ -12,7 +12,8 @@ import time
 script_dir = os.path.dirname(os.path.realpath(__file__))
 docker_dir = os.path.join("bamboos", "docker")
 sys.path.insert(0, docker_dir)
-from environment import docker, dockers_config
+# bamboos' environment package is found through the path set above
+from environment import docker, dockers_config  # noqa: E402
 
 parser = argparse.ArgumentParser(
     formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -78,6 +79,11 @@ if not test_dirs:
 envs = {
     "BASE_TEST_DIR": base_test_dir,
     "PYTHONWARNINGS": "ignore:Unverified HTTPS request",
+    # uv keeps its environment, cache and interpreters in the container, out of
+    # the mounted repo, whose .venv belongs to the host
+    "UV_PROJECT_ENVIRONMENT": "/tmp/uv-venv",
+    "UV_CACHE_DIR": "/tmp/uv-cache",
+    "UV_PYTHON_INSTALL_DIR": "/tmp/uv-python",
 }
 
 # Setup oneenv environment
@@ -101,9 +107,7 @@ if args.onenv_config is not None:
             f.write(content)
 
     try:
-        up_output = subprocess.check_output(
-            ["./one-env/onenv", "up", args.onenv_config]
-        )
+        up_output = subprocess.check_output(["./one-env/onenv", "up", args.onenv_config])
     except subprocess.CalledProcessError as e:
         print(f"Failed to start onenv up due to: {e.output}")
         sys.exit(1)
@@ -114,7 +118,7 @@ if args.onenv_config is not None:
         try:
             subprocess.check_call(["./one-env/onenv", "wait"])
             environment_ready = True
-        except subprocess.CalledProcessError as e:
+        except subprocess.CalledProcessError:
             retries -= 1
             time.sleep(5)
             print("Waiting for one-env environment setup...")
@@ -131,18 +135,12 @@ if args.onenv_config is not None:
     envs["DEV_ONEZONE_0"] = onezone_ip.decode("utf-8")
 
     # Get Oneprovider IP
-    get_oneproviderip_cli = (
-        "kubectl get pod dev-oneprovider-krakow-0 --template {{.status.podIP}}"
-    )
+    get_oneproviderip_cli = "kubectl get pod dev-oneprovider-krakow-0 --template {{.status.podIP}}"
     oneprovider_ip = subprocess.check_output(get_oneproviderip_cli.split(" ")).strip()
     envs["DEV_ONEPROVIDER_KRAKOW_0"] = oneprovider_ip.decode("utf-8")
 
-    get_oneprovider2ip_cli = (
-        "kubectl get pod dev-oneprovider-paris-0 --template {{.status.podIP}}"
-    )
-    oneprovider_2_ip = subprocess.check_output(
-        get_oneprovider2ip_cli.split(" ")
-    ).strip()
+    get_oneprovider2ip_cli = "kubectl get pod dev-oneprovider-paris-0 --template {{.status.podIP}}"
+    oneprovider_2_ip = subprocess.check_output(get_oneprovider2ip_cli.split(" ")).strip()
     envs["DEV_ONEPROVIDER_PARIS_0"] = oneprovider_2_ip.decode("utf-8")
 
     print(f"Environment passed to pytest container: {str(envs)}")
@@ -156,7 +154,7 @@ builder = venv.EnvBuilder(with_pip=True)
 builder.create(venv_dir)
 python_exec = os.path.join(venv_dir, "bin", "python")
 subprocess.run([python_exec, "-m", "pip", "install", "--upgrade", "pip"], check=True)
-subprocess.run([python_exec, "-m", "pip", "install", "-r", "./requirements-dev.txt"], check=True)
+subprocess.run([python_exec, "-m", "pip", "install", "uv"], check=True)
 
 if {shed_privileges}:
     os.environ['HOME'] = '/tmp'
@@ -182,7 +180,7 @@ command = command.format(
     gid=os.getegid(),
     shed_privileges=(platform.system() == "Linux") and not args.no_shed_privileges,
     suites=",".join(args.suites),
-    python_args=args.python_args if args.python_args else  '-m tox -c tox.ini -e tests'
+    python_args=args.python_args if args.python_args else "-m uv run --frozen pytest tests",
 )
 
 ret = docker.run(

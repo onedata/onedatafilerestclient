@@ -1,9 +1,6 @@
-# coding: utf-8
 """Onedata REST file API client errors module."""
 
 from __future__ import annotations
-
-from typing import Dict, Optional, Union
 
 import requests
 
@@ -25,10 +22,7 @@ class OnedataError(Exception):
 class ReadonlyTokenError(OnedataError):
     """Exception raised when write operation is called with readonly token."""
 
-    msg = (
-        "Forbidden operation - the provided access token is limited "
-        "to read-only data access."
-    )
+    msg = "Forbidden operation - the provided access token is limited to read-only data access."
 
 
 class SpaceNotFoundError(OnedataError):
@@ -69,9 +63,9 @@ class OnedataRESTError(OnedataError):
     def __init__(
         self,
         http_code: int,
-        category: Optional[str] = None,
-        description: Optional[str] = None,
-        details: Optional[Union[str, Dict[str, str]]] = None,
+        category: str | None = None,
+        description: str | None = None,
+        details: str | dict[str, str] | None = None,
     ):
         """Construct from individual properties."""
         self.http_code = http_code

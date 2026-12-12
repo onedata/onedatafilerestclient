@@ -1,4 +1,3 @@
-# coding: utf-8
 """Test OnedataFileRESTClient methods."""
 
 import json
@@ -168,9 +167,7 @@ def test_space_alternative_fqn(onezone_ip, onezone_admin_token):
         client.get_space_id(invalid_space_fqn)
 
 
-def test_provider_selector(
-    onezone_ip, onezone_admin_token, client_krakow, client_paris
-):
+def test_provider_selector(onezone_ip, onezone_admin_token, client_krakow, client_paris):
     """Test provider fallback on connection error."""
     providers = [PROVIDER_KRK_DOMAIN, PROVIDER_PAR_DOMAIN]
     random.shuffle(providers)
@@ -187,18 +184,14 @@ def test_provider_selector(
     client._provider_selector._graylist_time_limit_ns = 1 * 10**9
 
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
-    file_id = _create_and_sync_file_in_space(
-        space_specifier, client_krakow, client_paris
-    )
+    file_id = _create_and_sync_file_in_space(space_specifier, client_krakow, client_paris)
 
     def assert_selected_provider(provider_domain):
         client.get_attributes(space_specifier, file_id=file_id)
         assert _get_selected_provider(client, space_specifier).domain == provider_domain
 
         random_mode = random.choice(["777", "775", "773", "771", "770"])
-        client.set_attributes(
-            space_specifier, {"posixPermissions": random_mode}, file_id=file_id
-        )
+        client.set_attributes(space_specifier, {"posixPermissions": random_mode}, file_id=file_id)
         assert _get_selected_provider(client, space_specifier).domain == provider_domain
 
     # provider 'first_choice_provider' is chosen with accordance to
@@ -265,9 +258,7 @@ def test_provider_selector_with_readonly_provider(
 
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
     space_id = client.get_space_id(space_specifier)
-    file_id = _create_and_sync_file_in_space(
-        space_specifier, client_krakow, client_paris
-    )
+    file_id = _create_and_sync_file_in_space(space_specifier, client_krakow, client_paris)
 
     # pylint: disable=W0212
     client._provider_selector._graylist_time_limit_ns = 1 * 10**9  # 1 second
@@ -287,9 +278,7 @@ def test_provider_selector_with_readonly_provider(
         if write_provider_domain is None:
             write_provider_domain = read_provider_domain
         random_mode = random.choice(["777", "775", "773", "771", "770"])
-        client.set_attributes(
-            space_specifier, {"posixPermissions": random_mode}, file_id=file_id
-        )
+        client.set_attributes(space_specifier, {"posixPermissions": random_mode}, file_id=file_id)
         assert get_selected_provider_domain(True) == write_provider_domain
 
     # provider 'first_choice_provider' is chosen with accordance to
@@ -312,9 +301,7 @@ def test_provider_selector_with_readonly_provider(
         assert get_selected_provider_domain(False) == first_choice_provider
 
         with pytest.raises(NoAvailableProviderForSpaceError) as exc_info:
-            client.set_attributes(
-                space_specifier, {"posixPermissions": "777"}, file_id=file_id
-            )
+            client.set_attributes(space_specifier, {"posixPermissions": "777"}, file_id=file_id)
 
         assert exc_info.value.args == (_ensure_fqn(space_specifier, client),)
 
@@ -332,9 +319,7 @@ def test_provider_selector_with_readonly_provider(
     # but read should still work using fallback
     with _mock_http_client([second_choice_provider]):
         with pytest.raises(NoAvailableProviderForSpaceError) as exc_info:
-            client.set_attributes(
-                space_specifier, {"posixPermissions": "777"}, file_id=file_id
-            )
+            client.set_attributes(space_specifier, {"posixPermissions": "777"}, file_id=file_id)
 
         assert exc_info.value.args == (_ensure_fqn(space_specifier, client),)
 
@@ -344,9 +329,7 @@ def test_provider_selector_with_readonly_provider(
     # after blacklist time ends 'first_choice_provider' should be
     # again selected as the primary provider for read and write
     time.sleep(2)
-    assert not client._provider_selector.is_graylisted(
-        first_choice_provider_id, space_id
-    )
+    assert not client._provider_selector.is_graylisted(first_choice_provider_id, space_id)
     assert_selected_provider(first_choice_provider, second_choice_provider)
 
 
@@ -368,9 +351,7 @@ def test_provider_selector_with_offline_provider(onezone_ip, onezone_admin_token
     _patch_provider_offline(client, first_choice_provider_id)
 
     client.get_attributes(space_specifier)
-    assert (
-        _get_selected_provider(client, space_specifier).domain == second_choice_provider
-    )
+    assert _get_selected_provider(client, space_specifier).domain == second_choice_provider
 
 
 def test_provider_selector_with_dummy_provider(onezone_ip, onezone_admin_token):
@@ -384,9 +365,7 @@ def test_provider_selector_with_dummy_provider(onezone_ip, onezone_admin_token):
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client_1)
 
     client_1.get_attributes(space_specifier)
-    assert (
-        _get_selected_provider(client_1, space_specifier).domain == PROVIDER_KRK_DOMAIN
-    )
+    assert _get_selected_provider(client_1, space_specifier).domain == PROVIDER_KRK_DOMAIN
 
     client_2 = OnedataFileRESTClient(
         onezone_ip,
@@ -395,9 +374,7 @@ def test_provider_selector_with_dummy_provider(onezone_ip, onezone_admin_token):
         verify_ssl=False,
     )
     client_2.get_attributes(space_specifier)
-    assert (
-        _get_selected_provider(client_2, space_specifier).domain == PROVIDER_PAR_DOMAIN
-    )
+    assert _get_selected_provider(client_2, space_specifier).domain == PROVIDER_PAR_DOMAIN
 
 
 def test_provider_selector_blacklist_isolation(onezone_ip, onezone_admin_token):
@@ -451,18 +428,14 @@ def test_provider_selector_with_disabled_graylisting(
     )
 
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
-    file_id = _create_and_sync_file_in_space(
-        space_specifier, client_krakow, client_paris
-    )
+    file_id = _create_and_sync_file_in_space(space_specifier, client_krakow, client_paris)
 
     def assert_selected_provider(provider_domain):
         client.get_attributes(space_specifier, file_id=file_id)
         assert _get_selected_provider(client, space_specifier).domain == provider_domain
 
         random_mode = random.choice(["777", "775", "773", "771", "770"])
-        client.set_attributes(
-            space_specifier, {"posixPermissions": random_mode}, file_id=file_id
-        )
+        client.set_attributes(space_specifier, {"posixPermissions": random_mode}, file_id=file_id)
         assert _get_selected_provider(client, space_specifier).domain == provider_domain
 
     # provider 'first_choice_provider' is chosen with accordance to
@@ -471,11 +444,13 @@ def test_provider_selector_with_disabled_graylisting(
 
     # with connection error raised and graylisting disabled,
     # first_choice_provider should not be graylisted
-    with _mock_http_client([first_choice_provider]):
-        # Make sure that when graylisting is disabled, connection and timeout exceptions
-        # are not masked
-        with pytest.raises(requests.exceptions.ConnectionError):
-            client.get_attributes(space_specifier, file_id=file_id)
+    # Make sure that when graylisting is disabled, connection and timeout exceptions
+    # are not masked
+    with (
+        _mock_http_client([first_choice_provider]),
+        pytest.raises(requests.exceptions.ConnectionError),
+    ):
+        client.get_attributes(space_specifier, file_id=file_id)
 
     # Verify that no providers are graylisted when graylisting is disabled
     # pylint: disable=W0212
@@ -506,7 +481,7 @@ def test_get_attributes_for_space_dir(client: OnedataFileRESTClient):
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
     space_attrs = client.get_attributes(space_specifier)
 
-    assert SPACE_KRK_PAR_NAME == space_attrs["name"]
+    assert space_attrs["name"] == SPACE_KRK_PAR_NAME
 
 
 def test_get_attributes_for_file(client: OnedataFileRESTClient):
@@ -534,18 +509,13 @@ def test_get_selected_attributes(client: OnedataFileRESTClient):
     with _mock_required_file_attrs_versions(
         provider_supporting_came_case_api_min_version=Version("20.1.1")
     ):
-
         requested_attr_keys = random.sample(all_basic_attr_keys, 5)
-        space_attrs = client.get_attributes(
-            space_specifier, attributes=requested_attr_keys
-        )
+        space_attrs = client.get_attributes(space_specifier, attributes=requested_attr_keys)
         assert sorted(requested_attr_keys) == sorted(space_attrs.keys())
 
     rand_attr_key = random.choice(all_basic_attr_keys)
     with _mock_required_file_attrs_versions(
-        min_provider_version_supporting_basic_attr_key={
-            rand_attr_key: Version("300.1.1")
-        }
+        min_provider_version_supporting_basic_attr_key={rand_attr_key: Version("300.1.1")}
     ):
         requested_attr_keys = list(
             {
@@ -569,9 +539,7 @@ def test_get_selected_attributes(client: OnedataFileRESTClient):
         assert error.description == "einval"
 
         requested_attr_keys.remove(rand_attr_key)
-        space_attrs = client.get_attributes(
-            space_specifier, attributes=requested_attr_keys
-        )
+        space_attrs = client.get_attributes(space_specifier, attributes=requested_attr_keys)
         exp_attrs = sorted(requested_attr_keys)
         assert exp_attrs == sorted(space_attrs.keys())
 
@@ -603,27 +571,25 @@ def test_set_attributes(
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
 
     file_path = random_path()
-    file_id = client.create_file(
-        space_specifier, file_path, mode=0o775, create_parents=True
-    )
+    file_id = client.create_file(space_specifier, file_path, mode=0o775, create_parents=True)
     file_selector = _random_file_selector(file_id, file_path)
 
     file_attrs = client.get_attributes(space_specifier, **file_selector)
     assert file_attrs["posixPermissions"] == "775"
 
-    with _mock_min_provider_version_supporting_posix_permissions_input(
-        posix_permissions_input_min_version
+    with (
+        _mock_min_provider_version_supporting_posix_permissions_input(
+            posix_permissions_input_min_version
+        ),
+        _capture_http_requests() as sent_requests,
+        warnings.catch_warnings(record=True) as caught_warnings,
     ):
-        with _capture_http_requests() as sent_requests:
-            with warnings.catch_warnings(record=True) as caught_warnings:
-                warnings.simplefilter("always")
-                client.set_attributes(space_specifier, attributes, **file_selector)
+        warnings.simplefilter("always")
+        client.set_attributes(space_specifier, attributes, **file_selector)
 
     # posixPermissions wins over mode, and goes under the key the provider takes
     assert [
-        data
-        for method, url, data in sent_requests
-        if method == "PUT" and f"/data/{file_id}" in url
+        data for method, url, data in sent_requests if method == "PUT" and f"/data/{file_id}" in url
     ] == [{exp_key: "553"}]
 
     deprecation_warnings = [
@@ -640,17 +606,13 @@ def test_set_attributes(
 
 
 @pytest.mark.parametrize("mode, exp_posix_permissions", [(0, "000"), (0o750, "750")])
-def test_create_file_with_mode(
-    client: OnedataFileRESTClient, mode, exp_posix_permissions
-):
+def test_create_file_with_mode(client: OnedataFileRESTClient, mode, exp_posix_permissions):
     """Test 'create_file' method with permissions, `0` included."""
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
 
     file_path = random_path()
     with _capture_http_requests() as sent_requests:
-        file_id = client.create_file(
-            space_specifier, file_path, mode=mode, create_parents=True
-        )
+        file_id = client.create_file(space_specifier, file_path, mode=mode, create_parents=True)
 
     [create_url] = [url for method, url, _ in sent_requests if method == "PUT"]
     query = parse_qs(urlparse(create_url).query)
@@ -713,13 +675,9 @@ def test_get_file_content(client_krakow: OnedataFileRESTClient):
 
     file_size = 1024
     exp_file_content = random_bytes(file_size)
-    client_krakow.put_file_content(
-        space_specifier, data=exp_file_content, **file_selector
-    )
+    client_krakow.put_file_content(space_specifier, data=exp_file_content, **file_selector)
 
-    assert exp_file_content == client_krakow.get_file_content(
-        space_specifier, **file_selector
-    )
+    assert exp_file_content == client_krakow.get_file_content(space_specifier, **file_selector)
 
     assert exp_file_content[100:300] == client_krakow.get_file_content(
         space_specifier, offset=100, size=200, **file_selector
@@ -739,10 +697,7 @@ def test_get_file_content_with_readonly_token_on_the_same_provider(
     file_content = random_bytes(1024)
     client_krakow.put_file_content(space_specifier, data=file_content, **file_selector)
 
-    assert (
-        client_ro_krakow.get_file_content(space_specifier, **file_selector)
-        == file_content
-    )
+    assert client_ro_krakow.get_file_content(space_specifier, **file_selector) == file_content
 
 
 def test_enoent_space(client: OnedataFileRESTClient):
@@ -770,9 +725,7 @@ def test_enoent_file(client: OnedataFileRESTClient):
 
 def test_eacces_file(onezone_ip, onezone_space_member_token):
     """Test 'get_file_content' on non-existing file."""
-    client = OnedataFileRESTClient(
-        onezone_ip, onezone_space_member_token, verify_ssl=False
-    )
+    client = OnedataFileRESTClient(onezone_ip, onezone_space_member_token, verify_ssl=False)
 
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
 
@@ -829,9 +782,7 @@ def test_put_file_content(client: OnedataFileRESTClient):
 
     file_size = 100
     rand_bytes = random_bytes(file_size)
-    client.put_file_content(
-        space_specifier, data=rand_bytes, offset=100, **file_selector
-    )
+    client.put_file_content(space_specifier, data=rand_bytes, offset=100, **file_selector)
     exp_file_content = 100 * b"\0" + rand_bytes
 
     assert exp_file_content == client.get_file_content(space_specifier, **file_selector)
@@ -842,9 +793,7 @@ def test_create_file(client: OnedataFileRESTClient):
     space_specifier = _random_space_specifier(SPACE_KRK_PAR_NAME, client)
 
     file_path = random_path()
-    file_id = client.create_file(
-        space_specifier, file_path, file_type="REG", create_parents=True
-    )
+    file_id = client.create_file(space_specifier, file_path, file_type="REG", create_parents=True)
     file_selector = _random_file_selector(file_id, file_path)
 
     file_content = random_bytes(1024)
@@ -900,9 +849,7 @@ def test_move(client: OnedataFileRESTClient):
     client.create_file(space_specifier, file_path, create_parents=True)
 
     target_test_dir = random_path()
-    client.create_file(
-        space_specifier, target_test_dir, file_type="DIR", create_parents=True
-    )
+    client.create_file(space_specifier, target_test_dir, file_type="DIR", create_parents=True)
 
     target_file_path = os.path.join(target_test_dir, random_str())
 
@@ -928,9 +875,7 @@ def test_move_between_spaces(client: OnedataFileRESTClient):
     client.create_file(src_space_specifier, file_path, create_parents=True)
 
     target_test_dir = random_path()
-    client.create_file(
-        src_space_specifier, target_test_dir, file_type="DIR", create_parents=True
-    )
+    client.create_file(src_space_specifier, target_test_dir, file_type="DIR", create_parents=True)
 
     target_file_path = os.path.join(target_test_dir, random_str())
 
@@ -938,13 +883,9 @@ def test_move_between_spaces(client: OnedataFileRESTClient):
     assert len(res["children"]) == 1
 
     with pytest.raises(AttributeError) as exc_info:
-        client.move(
-            src_space_specifier, file_path, dst_space_specifier, target_file_path
-        )
+        client.move(src_space_specifier, file_path, dst_space_specifier, target_file_path)
 
-    assert "Moving files between different spaces is not supported" in str(
-        exc_info.value
-    )
+    assert "Moving files between different spaces is not supported" in str(exc_info.value)
 
 
 def _random_space_specifier(space_name, client):
@@ -991,16 +932,14 @@ def _get_selected_provider(client, space_specifier, *, except_readonly=False):
 
 
 def _create_and_sync_file_in_space(space_specifier, client_krakow, client_paris):
-    file_id = client_krakow.create_file(
-        space_specifier, random_str(), create_parents=True
-    )
+    file_id = client_krakow.create_file(space_specifier, random_str(), create_parents=True)
     for _ in range(10):
         result = client_paris.list_children(space_specifier, attributes=["fileId"])
         if {"fileId": file_id} in result["children"]:
             break
         time.sleep(1)
     else:
-        assert False, "Failed to create and sync file between providers"
+        pytest.fail("Failed to create and sync file between providers")
 
     return file_id
 
@@ -1133,9 +1072,7 @@ def _mock_required_file_attrs_versions(
     original_camel_version = fa._PROVIDER_SUPPORTING_CAMEL_CASE_API_KEYS_MIN_VERSION
     original_attrs_versions = fa._MIN_PROVIDER_VERSION_SUPPORTING_BASIC_ATTR_KEY
 
-    mock_camel_version = (
-        provider_supporting_came_case_api_min_version or original_camel_version
-    )
+    mock_camel_version = provider_supporting_came_case_api_min_version or original_camel_version
     if min_provider_version_supporting_basic_attr_key:
         mock_attrs_versions = {
             **original_attrs_versions,
