@@ -26,7 +26,7 @@ else:
 
 _MIN_SUPPORTED_PROVIDER_API_VERSION: Final[Version] = Version("21.2.1")
 _PROVIDER_SUPPORTING_CAMEL_CASE_API_KEYS_MIN_VERSION: Final[Version] = Version("21.2.5")
-_PROVIDER_SUPPORTING_POSIX_PERMISSIONS_INPUT_MIN_VERSION: Final[Version] = Version("21.2.9")
+_PROVIDER_SUPPORTING_POSIX_PERMISSIONS_INPUT_MIN_VERSION: Final[Version] = Version("25.0")
 
 _NOT_SUPPORTED_ATTR_ERROR_DETAILS_FMT: Final[str] = (
     "The provider chosen for this space ({domain}) is in version ({version}) "
@@ -307,7 +307,7 @@ def get_posix_permissions_input_key(
 ) -> Literal["posixPermissions", "mode"]:
     """Return the key under which the provider takes POSIX permissions on input.
 
-    Providers older than 21.2.9 take only `mode`: they ignore
+    Providers older than 25.0 take only `mode`: they ignore
     `posixPermissions` when creating a file, and refuse to set attributes
     without `mode`.
     """

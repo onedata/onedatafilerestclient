@@ -556,7 +556,8 @@ def test_get_selected_attributes(client: OnedataFileRESTClient):
     "posix_permissions_input_min_version, exp_key",
     [
         (Version("21.2.1"), "posixPermissions"),
-        # the provider counts as older than the version that takes posixPermissions
+        # a minimum far ahead of any real provider: the test's provider is older
+        # than it, so the client sends mode
         (Version("300.1.1"), "mode"),
     ],
 )
@@ -716,9 +717,9 @@ def test_enoent_file(client: OnedataFileRESTClient):
         client.get_file_content(space_specifier, file_path=file_path)
 
     e = exc_info.value
-    assert e.http_code == 400
+    assert e.http_code == 404
     assert e.category == "posix"
-    assert e.description == "Operation failed with POSIX error: enoent."
+    assert e.description == 'The operation failed with the POSIX error "enoent".'
     assert e.details == {"errno": "enoent"}
 
 
@@ -741,9 +742,9 @@ def test_eacces_file(onezone_ip, onezone_space_member_token):
         print(_get_selected_provider(client, space_specifier).domain)
 
     e = exc_info.value
-    assert e.http_code == 400
+    assert e.http_code == 403
     assert e.category == "posix"
-    assert e.description == "Operation failed with POSIX error: eacces."
+    assert e.description == 'The operation failed with the POSIX error "eacces".'
     assert e.details == {"errno": "eacces"}
 
 
